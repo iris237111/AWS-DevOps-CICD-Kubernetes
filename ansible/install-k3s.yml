@@ -1,0 +1,31 @@
+- name: Install K3s on master
+  hosts: master
+  become: yes
+  tasks:
+    - name: Install K3s server
+      shell: curl -sfL https://get.k3s.io | sh -
+
+- name: Get K3s token from master
+  hosts: master
+  become: yes
+  tasks:
+    - name: Read node token
+      command: cat /var/lib/rancher/k3s/server/node-token
+      no_log: true
+      register: token
+
+    - name: Set token fact
+      no_log: true
+      set_fact:
+        k3s_token: "{{ token.stdout }}"
+
+- name: Install K3s on worker
+  hosts: worker
+  become: yes
+  tasks:
+    - name: Install K3s agent
+      no_log: true
+      shell: |
+        curl -sfL https://get.k3s.io | \
+        K3S_URL=https://{{ hostvars[groups['master'][0]].cluster_ip }}:6443 \
+        K3S_TOKEN={{ hostvars[groups['master'][0]].k3s_token }} sh -
